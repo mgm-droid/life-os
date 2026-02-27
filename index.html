@@ -1,0 +1,1630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Life.OS - Personal Operating System</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    #root {
+      min-height: 100vh;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+    
+    // Lucide React icons as inline SVG components
+    const Terminal = ({ size = 24, color = "currentColor" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="4 17 10 11 4 5"></polyline>
+        <line x1="12" y1="19" x2="20" y2="19"></line>
+      </svg>
+    );
+
+    const TrendingUp = ({ size = 24, color = "currentColor" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline>
+        <polyline points="17 6 23 6 23 12"></polyline>
+      </svg>
+    );
+
+    const TrendingDown = ({ size = 24, color = "currentColor" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline>
+        <polyline points="17 18 23 18 23 12"></polyline>
+      </svg>
+    );
+
+    const Target = ({ size = 24, color = "currentColor" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10"></circle>
+        <circle cx="12" cy="12" r="6"></circle>
+        <circle cx="12" cy="12" r="2"></circle>
+      </svg>
+    );
+
+    const Calendar = ({ size = 24, color = "currentColor" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+        <line x1="16" y1="2" x2="16" y2="6"></line>
+        <line x1="8" y1="2" x2="8" y2="6"></line>
+        <line x1="3" y1="10" x2="21" y2="10"></line>
+      </svg>
+    );
+
+    const AlertTriangle = ({ size = 24, color = "currentColor" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+        <line x1="12" y1="9" x2="12" y2="13"></line>
+        <line x1="12" y1="17" x2="12.01" y2="17"></line>
+      </svg>
+    );
+
+    const Plus = ({ size = 24, color = "currentColor" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <line x1="12" y1="5" x2="12" y2="19"></line>
+        <line x1="5" y1="12" x2="19" y2="12"></line>
+      </svg>
+    );
+
+    const X = ({ size = 24, color = "currentColor" }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    );
+
+    // Simple localStorage-based storage API
+    const storage = {
+      get: (key) => {
+        try {
+          const value = localStorage.getItem(key);
+          return value ? { value } : null;
+        } catch (error) {
+          console.error('Storage get error:', error);
+          return null;
+        }
+      },
+      set: (key, value) => {
+        try {
+          localStorage.setItem(key, value);
+          return { key, value };
+        } catch (error) {
+          console.error('Storage set error:', error);
+          return null;
+        }
+      }
+    };
+
+    function LifeOS() {
+      const [activeTab, setActiveTab] = useState('status');
+      const [selectedChallenge, setSelectedChallenge] = useState(null);
+      const [showNewChallenge, setShowNewChallenge] = useState(false);
+      const [showProgressUpdate, setShowProgressUpdate] = useState(null);
+      const [showEditProfile, setShowEditProfile] = useState(false);
+      const [editingName, setEditingName] = useState('');
+      const [loading, setLoading] = useState(true);
+      
+      const [userData, setUserData] = useState({
+        name: "Martiniez",
+        level: 12,
+        xp: 0,
+        xpToNextLevel: 1000,
+        attributes: {
+          physical: 6,
+          mental: 7,
+          discipline: 4,
+          knowledge: 5,
+          social: 3,
+          spiritual: 5
+        },
+        buffs: [
+          { id: 1, name: "Curiosity", impact: "Mental +1 to learning tasks" },
+          { id: 2, name: "Self-awareness", impact: "Reveals hidden debuffs faster" },
+          { id: 3, name: "Willingness to learn", impact: "Challenge acceptance rate: high" }
+        ],
+        debuffs: [
+          { id: 1, name: "Inconsistent sleep schedule", severity: "major", impact: "Physical -2, Mental -1" },
+          { id: 2, name: "Social awkwardness", severity: "moderate", impact: "Social tasks +50% difficulty" },
+          { id: 3, name: "Procrastination", severity: "major", impact: "Discipline -3, missed deadlines" }
+        ],
+        activeChallenges: [
+          {
+            id: 1,
+            title: "Complete X certificate in 50% of recommended time",
+            difficulty: "Hard",
+            timeLimit: 14,
+            daysRemaining: 9,
+            attributes: ["knowledge", "discipline"],
+            progress: 35,
+            status: "active",
+            createdAt: Date.now()
+          },
+          {
+            id: 2,
+            title: "Initiate 3 uncomfortable conversations this week",
+            difficulty: "Medium",
+            timeLimit: 7,
+            daysRemaining: 4,
+            attributes: ["social", "discipline"],
+            progress: 1,
+            progressMax: 3,
+            status: "active",
+            createdAt: Date.now()
+          },
+          {
+            id: 3,
+            title: "Maintain 7-day streak of focused work blocks",
+            difficulty: "Medium",
+            timeLimit: 7,
+            daysRemaining: 7,
+            attributes: ["discipline", "mental"],
+            progress: 0,
+            progressMax: 7,
+            status: "active",
+            createdAt: Date.now()
+          }
+        ],
+        completedChallenges: [],
+        failedChallenges: [],
+        challengeHistory: [],
+        coreFlaws: []
+      });
+
+      const [newChallenge, setNewChallenge] = useState({
+        title: '',
+        difficulty: 'Medium',
+        timeLimit: 7,
+        attributes: [],
+        trackingType: 'percentage',
+        progressMax: null,
+        dailyCheckins: {}
+      });
+
+      const [progressUpdate, setProgressUpdate] = useState({
+        progress: 0,
+        notes: '',
+        dailyCheckins: {}
+      });
+
+      useEffect(() => {
+        loadUserData();
+      }, []);
+
+      useEffect(() => {
+        if (!loading) {
+          saveUserData();
+        }
+      }, [userData, loading]);
+
+      const loadUserData = () => {
+        try {
+          const result = storage.get('life-os-user-data');
+          if (result && result.value) {
+            const savedData = JSON.parse(result.value);
+            setUserData(savedData);
+          }
+        } catch (error) {
+          console.log('No existing data found, using defaults');
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      const saveUserData = () => {
+        try {
+          storage.set('life-os-user-data', JSON.stringify(userData));
+        } catch (error) {
+          console.error('Failed to save data:', error);
+        }
+      };
+
+      const detectCoreFlaws = (history) => {
+        const flaws = [];
+        const failuresByAttribute = {};
+        
+        const recentFailures = history.filter(h => h.status === 'failed').slice(-10);
+        
+        recentFailures.forEach(challenge => {
+          challenge.attributes.forEach(attr => {
+            failuresByAttribute[attr] = (failuresByAttribute[attr] || 0) + 1;
+          });
+        });
+
+        Object.entries(failuresByAttribute).forEach(([attr, count]) => {
+          if (count >= 5) {
+            flaws.push({
+              name: `Avoidance of ${attr} growth`,
+              frequency: count,
+              context: `Failed ${count} ${attr} challenges recently - pattern detected`
+            });
+          }
+        });
+
+        return flaws;
+      };
+
+      const calculateXPGain = (difficulty, daysRemaining, timeLimit) => {
+        const baseXP = {
+          'Easy': 50,
+          'Medium': 100,
+          'Hard': 200,
+          'Extreme': 400
+        }[difficulty];
+
+        const timeBonus = daysRemaining > 0 ? (daysRemaining / timeLimit) * 0.5 : 0;
+        
+        return Math.floor(baseXP * (1 + timeBonus));
+      };
+
+      const completeChallenge = (challengeId, success) => {
+        const challenge = userData.activeChallenges.find(c => c.id === challengeId);
+        if (!challenge) return;
+
+        const updatedHistory = [...userData.challengeHistory, {
+          ...challenge,
+          status: success ? 'completed' : 'failed',
+          completedAt: Date.now()
+        }];
+
+        let updatedAttributes = { ...userData.attributes };
+        let xpGain = 0;
+
+        if (success) {
+          challenge.attributes.forEach(attr => {
+            const currentValue = updatedAttributes[attr];
+            const increase = challenge.difficulty === 'Extreme' ? 0.5 : 
+                            challenge.difficulty === 'Hard' ? 0.3 : 0.2;
+            updatedAttributes[attr] = Math.min(10, Number((currentValue + increase).toFixed(1)));
+          });
+
+          xpGain = calculateXPGain(challenge.difficulty, challenge.daysRemaining, challenge.timeLimit);
+        }
+
+        let newLevel = userData.level;
+        let newXP = userData.xp + xpGain;
+        let newXPToNext = userData.xpToNextLevel;
+
+        if (newXP >= userData.xpToNextLevel) {
+          const coreFlaws = detectCoreFlaws(updatedHistory);
+          if (coreFlaws.length === 0) {
+            newLevel += 1;
+            newXP = 0;
+            newXPToNext = Math.floor(userData.xpToNextLevel * 1.5);
+          }
+        }
+
+        setUserData({
+          ...userData,
+          activeChallenges: userData.activeChallenges.filter(c => c.id !== challengeId),
+          completedChallenges: success ? [...userData.completedChallenges, challenge] : userData.completedChallenges,
+          failedChallenges: success ? userData.failedChallenges : [...userData.failedChallenges, challenge],
+          challengeHistory: updatedHistory,
+          attributes: updatedAttributes,
+          level: newLevel,
+          xp: newXP,
+          xpToNextLevel: newXPToNext,
+          coreFlaws: detectCoreFlaws(updatedHistory)
+        });
+
+        setSelectedChallenge(null);
+      };
+
+      const updateChallengeProgress = (challengeId, newProgress, notes, dailyCheckins) => {
+        const updatedChallenges = userData.activeChallenges.map(c => {
+          if (c.id === challengeId) {
+            let progress = newProgress;
+            let updatedDailyCheckins = dailyCheckins || c.dailyCheckins || {};
+            
+            // For daily tracking, progress is the count of checked days
+            if (c.trackingType === 'daily') {
+              const checkedDays = Object.values(updatedDailyCheckins).filter(Boolean).length;
+              progress = checkedDays;
+            } else if (c.progressMax) {
+              progress = Math.min(newProgress, c.progressMax);
+            } else {
+              progress = Math.min(newProgress, 100);
+            }
+            
+            // Auto-complete if progress is maxed
+            if ((c.trackingType === 'daily' && progress >= c.timeLimit) || 
+                (c.progressMax && progress >= c.progressMax) || 
+                (!c.progressMax && !c.trackingType && progress >= 100)) {
+              setTimeout(() => completeChallenge(challengeId, true), 100);
+            }
+            
+            return { ...c, progress, lastUpdate: notes, dailyCheckins: updatedDailyCheckins };
+          }
+          return c;
+        });
+
+        setUserData({ ...userData, activeChallenges: updatedChallenges });
+        setShowProgressUpdate(null);
+        setProgressUpdate({ progress: 0, notes: '', dailyCheckins: {} });
+      };
+
+      const addNewChallenge = () => {
+        if (!newChallenge.title || newChallenge.attributes.length === 0) {
+          alert('Please fill in challenge title and select at least one attribute');
+          return;
+        }
+
+        const challenge = {
+          id: Date.now(),
+          ...newChallenge,
+          progress: 0,
+          daysRemaining: newChallenge.timeLimit,
+          status: 'active',
+          createdAt: Date.now()
+        };
+
+        setUserData({
+          ...userData,
+          activeChallenges: [...userData.activeChallenges, challenge]
+        });
+
+        setShowNewChallenge(false);
+        setNewChallenge({
+          title: '',
+          difficulty: 'Medium',
+          timeLimit: 7,
+          attributes: [],
+          trackingType: 'percentage',
+          progressMax: null,
+          dailyCheckins: {}
+        });
+      };
+
+      const toggleAttribute = (attr) => {
+        setNewChallenge({
+          ...newChallenge,
+          attributes: newChallenge.attributes.includes(attr)
+            ? newChallenge.attributes.filter(a => a !== attr)
+            : [...newChallenge.attributes, attr]
+        });
+      };
+
+      const getAttributeColor = (value) => {
+        if (value >= 8) return '#00ff88';
+        if (value >= 5) return '#ffd700';
+        return '#ff6b6b';
+      };
+
+      const getDifficultyColor = (diff) => {
+        const colors = {
+          'Easy': '#00ff88',
+          'Medium': '#ffd700',
+          'Hard': '#ff6b6b',
+          'Extreme': '#ff3366'
+        };
+        return colors[diff] || '#888';
+      };
+
+      const Modal = ({ children, onClose }) => (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(0, 0, 0, 0.8)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000,
+          padding: '2rem'
+        }} onClick={onClose}>
+          <div style={{
+            background: '#16213e',
+            border: '2px solid #00ff88',
+            borderRadius: '8px',
+            padding: '2rem',
+            maxWidth: '600px',
+            width: '100%',
+            maxHeight: '80vh',
+            overflow: 'auto'
+          }} onClick={(e) => e.stopPropagation()}>
+            {children}
+          </div>
+        </div>
+      );
+
+      if (loading) {
+        return (
+          <div style={{
+            minHeight: '100vh',
+            background: 'linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#00ff88',
+            fontFamily: '"JetBrains Mono", monospace'
+          }}>
+            Loading Life.OS...
+          </div>
+        );
+      }
+
+      return (
+        <div style={{
+          minHeight: '100vh',
+          background: 'linear-gradient(135deg, #0a0a0a 0%, #1a1a2e 100%)',
+          color: '#e0e0e0',
+          fontFamily: '"JetBrains Mono", "Courier New", monospace',
+          padding: '2rem',
+        }}>
+          {/* Header */}
+          <div style={{
+            marginBottom: '3rem',
+            borderBottom: '2px solid #333',
+            paddingBottom: '1.5rem'
+          }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '1rem',
+              marginBottom: '0.5rem'
+            }}>
+              <Terminal size={32} color="#00ff88" />
+              <h1 style={{
+                fontSize: '2.5rem',
+                fontWeight: '700',
+                margin: 0,
+                letterSpacing: '-0.02em',
+                background: 'linear-gradient(135deg, #00ff88 0%, #00d4ff 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent'
+              }}>
+                LIFE.OS
+              </h1>
+            </div>
+            <p style={{
+              fontSize: '0.875rem',
+              color: '#888',
+              margin: 0,
+              fontFamily: '"Inter", sans-serif'
+            }}>
+              Personal operating system • Real progress, no pretense
+            </p>
+          </div>
+
+          {/* Navigation */}
+          <div style={{
+            display: 'flex',
+            gap: '0.5rem',
+            marginBottom: '2rem',
+            borderBottom: '1px solid #333',
+            paddingBottom: '0.5rem'
+          }}>
+            {['status', 'challenges', 'analysis'].map(tab => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                style={{
+                  background: activeTab === tab ? '#00ff8820' : 'transparent',
+                  border: activeTab === tab ? '1px solid #00ff88' : '1px solid #333',
+                  color: activeTab === tab ? '#00ff88' : '#888',
+                  padding: '0.5rem 1.5rem',
+                  fontSize: '0.875rem',
+                  cursor: 'pointer',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  transition: 'all 0.2s',
+                  fontWeight: activeTab === tab ? '600' : '400'
+                }}
+                onMouseEnter={(e) => {
+                  if (activeTab !== tab) {
+                    e.target.style.borderColor = '#555';
+                    e.target.style.color = '#aaa';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (activeTab !== tab) {
+                    e.target.style.borderColor = '#333';
+                    e.target.style.color = '#888';
+                  }
+                }}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+
+          {/* Status Panel */}
+          {activeTab === 'status' && (
+            <div style={{ animation: 'fadeIn 0.3s ease-in' }}>
+              {/* Basic Info with XP */}
+              <div style={{
+                background: '#16213e',
+                border: '1px solid #00ff8840',
+                borderRadius: '4px',
+                padding: '2rem',
+                marginBottom: '2rem',
+                boxShadow: '0 4px 20px rgba(0, 255, 136, 0.1)'
+              }}>
+                <div style={{
+                  fontSize: '0.75rem',
+                  color: '#888',
+                  marginBottom: '0.5rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.1em'
+                }}>
+                  User Profile
+                </div>
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start'
+                }}>
+                  <div>
+                    <div style={{
+                      fontSize: '2rem',
+                      fontWeight: '700',
+                      color: '#fff',
+                      marginBottom: '0.25rem'
+                    }}>
+                      {userData.name}
+                    </div>
+                    <div style={{
+                      fontSize: '1rem',
+                      color: '#ffd700',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem'
+                    }}>
+                      <span>LEVEL {userData.level}</span>
+                      <span style={{ color: '#555' }}>•</span>
+                      <span style={{ fontSize: '0.875rem', color: '#888' }}>
+                        {userData.completedChallenges.length} completed • {userData.failedChallenges.length} failed
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setEditingName(userData.name);
+                      setShowEditProfile(true);
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: '1px solid #555',
+                      color: '#888',
+                      padding: '0.5rem 1rem',
+                      fontSize: '0.75rem',
+                      cursor: 'pointer',
+                      borderRadius: '4px',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em'
+                    }}
+                  >
+                    Edit
+                  </button>
+                </div>
+                
+                {/* XP Progress */}
+                <div style={{ marginTop: '1.5rem' }}>
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: '0.75rem',
+                    color: '#888',
+                    marginBottom: '0.5rem'
+                  }}>
+                    <span>XP to Next Level</span>
+                    <span>{userData.xp} / {userData.xpToNextLevel}</span>
+                  </div>
+                  <div style={{
+                    height: '8px',
+                    background: '#0a0a0a',
+                    borderRadius: '4px',
+                    overflow: 'hidden'
+                  }}>
+                    <div style={{
+                      width: `${(userData.xp / userData.xpToNextLevel) * 100}%`,
+                      height: '100%',
+                      background: 'linear-gradient(90deg, #ffd700, #ffaa00)',
+                      transition: 'width 0.5s ease'
+                    }} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Attributes Grid */}
+              <div style={{ marginBottom: '2rem' }}>
+                <h2 style={{
+                  fontSize: '1.25rem',
+                  fontWeight: '600',
+                  marginBottom: '1rem',
+                  color: '#fff',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em'
+                }}>
+                  Attributes
+                </h2>
+                <div style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                  gap: '1rem'
+                }}>
+                  {Object.entries(userData.attributes).map(([attr, value]) => (
+                    <div
+                      key={attr}
+                      style={{
+                        background: '#1a1a2e',
+                        border: '1px solid #333',
+                        borderRadius: '4px',
+                        padding: '1.25rem',
+                        transition: 'all 0.2s'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.borderColor = getAttributeColor(value);
+                        e.currentTarget.style.transform = 'translateY(-2px)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.borderColor = '#333';
+                        e.currentTarget.style.transform = 'translateY(0)';
+                      }}
+                    >
+                      <div style={{
+                        fontSize: '0.75rem',
+                        color: '#888',
+                        textTransform: 'uppercase',
+                        marginBottom: '0.5rem',
+                        letterSpacing: '0.05em'
+                      }}>
+                        {attr}
+                      </div>
+                      <div style={{
+                        fontSize: '2rem',
+                        fontWeight: '700',
+                        color: getAttributeColor(value)
+                      }}>
+                        {value}
+                      </div>
+                      <div style={{
+                        marginTop: '0.75rem',
+                        height: '4px',
+                        background: '#0a0a0a',
+                        borderRadius: '2px',
+                        overflow: 'hidden'
+                      }}>
+                        <div style={{
+                          width: `${(value / 10) * 100}%`,
+                          height: '100%',
+                          background: getAttributeColor(value),
+                          transition: 'width 0.3s ease'
+                        }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Buffs and Debuffs */}
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '2rem',
+                marginBottom: '2rem'
+              }}>
+                {/* Buffs */}
+                <div>
+                  <h2 style={{
+                    fontSize: '1.25rem',
+                    fontWeight: '600',
+                    marginBottom: '1rem',
+                    color: '#00ff88',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem'
+                  }}>
+                    <TrendingUp size={20} />
+                    Active Buffs
+                  </h2>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    {userData.buffs.map((buff, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          background: '#16213e',
+                          border: '1px solid #00ff8840',
+                          borderRadius: '4px',
+                          padding: '1rem'
+                        }}
+                      >
+                        <div style={{
+                          fontSize: '0.875rem',
+                          fontWeight: '600',
+                          color: '#00ff88',
+                          marginBottom: '0.25rem'
+                        }}>
+                          {buff.name}
+                        </div>
+                        <div style={{
+                          fontSize: '0.75rem',
+                          color: '#888',
+                          fontFamily: '"Inter", sans-serif'
+                        }}>
+                          {buff.impact}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Debuffs */}
+                <div>
+                  <h2 style={{
+                    fontSize: '1.25rem',
+                    fontWeight: '600',
+                    marginBottom: '1rem',
+                    color: '#ff6b6b',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem'
+                  }}>
+                    <TrendingDown size={20} />
+                    Active Debuffs
+                  </h2>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    {userData.debuffs.map((debuff, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          background: '#1a1a2e',
+                          border: '1px solid #ff6b6b40',
+                          borderRadius: '4px',
+                          padding: '1rem'
+                        }}
+                      >
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          marginBottom: '0.25rem'
+                        }}>
+                          <div style={{
+                            fontSize: '0.875rem',
+                            fontWeight: '600',
+                            color: '#ff6b6b'
+                          }}>
+                            {debuff.name}
+                          </div>
+                          <div style={{
+                            fontSize: '0.625rem',
+                            textTransform: 'uppercase',
+                            color: debuff.severity === 'major' ? '#ff3366' : '#ff9966',
+                            border: `1px solid ${debuff.severity === 'major' ? '#ff3366' : '#ff9966'}`,
+                            padding: '0.125rem 0.5rem',
+                            borderRadius: '2px'
+                          }}>
+                            {debuff.severity}
+                          </div>
+                        </div>
+                        <div style={{
+                          fontSize: '0.75rem',
+                          color: '#888',
+                          fontFamily: '"Inter", sans-serif'
+                        }}>
+                          {debuff.impact}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Challenges Panel */}
+          {activeTab === 'challenges' && (
+            <div style={{ animation: 'fadeIn 0.3s ease-in' }}>
+              <h2 style={{
+                fontSize: '1.25rem',
+                fontWeight: '600',
+                marginBottom: '1.5rem',
+                color: '#fff',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem'
+              }}>
+                <Target size={20} />
+                Active Challenges
+              </h2>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                {userData.activeChallenges.map(challenge => (
+                  <div
+                    key={challenge.id}
+                    style={{
+                      background: '#16213e',
+                      border: selectedChallenge === challenge.id ? '2px solid #00ff88' : '1px solid #333',
+                      borderRadius: '4px',
+                      padding: '1.5rem',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s'
+                    }}
+                    onClick={() => setSelectedChallenge(challenge.id === selectedChallenge ? null : challenge.id)}
+                  >
+                    <div style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      marginBottom: '1rem'
+                    }}>
+                      <div style={{ flex: 1 }}>
+                        <div style={{
+                          fontSize: '1rem',
+                          fontWeight: '600',
+                          color: '#fff',
+                          marginBottom: '0.5rem'
+                        }}>
+                          {challenge.title}
+                        </div>
+                        <div style={{
+                          display: 'flex',
+                          gap: '0.75rem',
+                          alignItems: 'center',
+                          flexWrap: 'wrap'
+                        }}>
+                          <div style={{
+                            fontSize: '0.75rem',
+                            color: getDifficultyColor(challenge.difficulty),
+                            border: `1px solid ${getDifficultyColor(challenge.difficulty)}`,
+                            padding: '0.125rem 0.5rem',
+                            borderRadius: '2px',
+                            textTransform: 'uppercase'
+                          }}>
+                            {challenge.difficulty}
+                          </div>
+                          <div style={{
+                            fontSize: '0.75rem',
+                            color: '#888',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.25rem'
+                          }}>
+                            <Calendar size={12} />
+                            {challenge.daysRemaining}d remaining
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: '#555' }}>•</div>
+                          <div style={{
+                            fontSize: '0.75rem',
+                            color: '#888'
+                          }}>
+                            {challenge.attributes.map(attr => attr.charAt(0).toUpperCase() + attr.slice(1)).join(' + ')}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Progress */}
+                    {challenge.progressMax ? (
+                      <div>
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          fontSize: '0.75rem',
+                          color: '#888',
+                          marginBottom: '0.5rem'
+                        }}>
+                          <span>Progress</span>
+                          <span>{challenge.progress} / {challenge.progressMax}</span>
+                        </div>
+                        <div style={{
+                          height: '6px',
+                          background: '#0a0a0a',
+                          borderRadius: '3px',
+                          overflow: 'hidden'
+                        }}>
+                          <div style={{
+                            width: `${(challenge.progress / challenge.progressMax) * 100}%`,
+                            height: '100%',
+                            background: 'linear-gradient(90deg, #00ff88, #00d4ff)',
+                            transition: 'width 0.3s ease'
+                          }} />
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          fontSize: '0.75rem',
+                          color: '#888',
+                          marginBottom: '0.5rem'
+                        }}>
+                          <span>Progress</span>
+                          <span>{challenge.progress}%</span>
+                        </div>
+                        <div style={{
+                          height: '6px',
+                          background: '#0a0a0a',
+                          borderRadius: '3px',
+                          overflow: 'hidden'
+                        }}>
+                          <div style={{
+                            width: `${challenge.progress}%`,
+                            height: '100%',
+                            background: 'linear-gradient(90deg, #00ff88, #00d4ff)',
+                            transition: 'width 0.3s ease'
+                          }} />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Expanded Details */}
+                    {selectedChallenge === challenge.id && (
+                      <div style={{
+                        marginTop: '1.5rem',
+                        paddingTop: '1.5rem',
+                        borderTop: '1px solid #333',
+                        animation: 'fadeIn 0.2s ease-in'
+                      }}>
+                        <div style={{
+                          display: 'flex',
+                          gap: '1rem',
+                          marginBottom: '1rem'
+                        }}>
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setShowProgressUpdate(challenge.id);
+                              setProgressUpdate({ 
+                                progress: challenge.progress || 0, 
+                                notes: '',
+                                dailyCheckins: challenge.dailyCheckins || {}
+                              });
+                            }}
+                            style={{
+                              flex: 1,
+                              background: '#00ff8820',
+                              border: '1px solid #00ff88',
+                              color: '#00ff88',
+                              padding: '0.75rem',
+                              fontSize: '0.875rem',
+                              cursor: 'pointer',
+                              borderRadius: '4px',
+                              fontWeight: '600'
+                            }}
+                          >
+                            UPDATE PROGRESS
+                          </button>
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              completeChallenge(challenge.id, false);
+                            }}
+                            style={{
+                              flex: 1,
+                              background: 'transparent',
+                              border: '1px solid #ff6b6b',
+                              color: '#ff6b6b',
+                              padding: '0.75rem',
+                              fontSize: '0.875rem',
+                              cursor: 'pointer',
+                              borderRadius: '4px',
+                              fontWeight: '600'
+                            }}
+                          >
+                            ABANDON
+                          </button>
+                        </div>
+                        <button 
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            completeChallenge(challenge.id, true);
+                          }}
+                          style={{
+                            width: '100%',
+                            background: '#00ff8840',
+                            border: '2px solid #00ff88',
+                            color: '#00ff88',
+                            padding: '0.75rem',
+                            fontSize: '0.875rem',
+                            cursor: 'pointer',
+                            borderRadius: '4px',
+                            fontWeight: '600'
+                          }}
+                        >
+                          ✓ MARK AS COMPLETE
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              {/* New Challenge Button */}
+              <button 
+                onClick={() => setShowNewChallenge(true)}
+                style={{
+                marginTop: '2rem',
+                width: '100%',
+                background: 'transparent',
+                border: '2px dashed #555',
+                color: '#888',
+                padding: '1.5rem',
+                fontSize: '0.875rem',
+                cursor: 'pointer',
+                borderRadius: '4px',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                fontWeight: '600'
+              }}
+              >
+                + Generate New Challenge
+              </button>
+            </div>
+          )}
+
+          {/* Analysis Panel */}
+          {activeTab === 'analysis' && (
+            <div style={{ animation: 'fadeIn 0.3s ease-in' }}>
+              <h2 style={{
+                fontSize: '1.25rem',
+                fontWeight: '600',
+                marginBottom: '1.5rem',
+                color: '#fff',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem'
+              }}>
+                <AlertTriangle size={20} />
+                Pattern Detection
+              </h2>
+
+              {/* Core Flaws */}
+              {userData.coreFlaws.length > 0 && (
+                <div style={{
+                  background: '#1a1a2e',
+                  border: '2px solid #ff3366',
+                  borderRadius: '4px',
+                  padding: '2rem',
+                  marginBottom: '2rem'
+                }}>
+                  <div style={{
+                    fontSize: '0.75rem',
+                    color: '#ff3366',
+                    marginBottom: '1rem',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.1em',
+                    fontWeight: '600'
+                  }}>
+                    ⚠ Core Flaw Detected
+                  </div>
+                  {userData.coreFlaws.map((flaw, idx) => (
+                    <div key={idx}>
+                      <div style={{
+                        fontSize: '1.25rem',
+                        fontWeight: '700',
+                        color: '#fff',
+                        marginBottom: '0.5rem'
+                      }}>
+                        {flaw.name}
+                      </div>
+                      <div style={{
+                        fontSize: '0.875rem',
+                        color: '#888',
+                        fontFamily: '"Inter", sans-serif',
+                        marginBottom: '1rem'
+                      }}>
+                        {flaw.context}
+                      </div>
+                      <div style={{
+                        fontSize: '0.75rem',
+                        color: '#ff6b6b',
+                        background: '#ff336620',
+                        padding: '0.75rem',
+                        borderRadius: '4px',
+                        border: '1px solid #ff336640'
+                      }}>
+                        This pattern blocks level progression. Address it to unlock Level {userData.level + 1}.
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Stats Overview */}
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                gap: '1rem'
+              }}>
+                <div style={{
+                  background: '#16213e',
+                  border: '1px solid #333',
+                  borderRadius: '4px',
+                  padding: '1.5rem'
+                }}>
+                  <div style={{
+                    fontSize: '0.75rem',
+                    color: '#888',
+                    marginBottom: '0.5rem',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em'
+                  }}>
+                    Success Rate
+                  </div>
+                  <div style={{
+                    fontSize: '2rem',
+                    fontWeight: '700',
+                    color: '#00ff88'
+                  }}>
+                    {userData.completedChallenges.length + userData.failedChallenges.length > 0 
+                      ? Math.round((userData.completedChallenges.length / (userData.completedChallenges.length + userData.failedChallenges.length)) * 100)
+                      : 0}%
+                  </div>
+                  <div style={{
+                    fontSize: '0.75rem',
+                    color: '#555',
+                    marginTop: '0.25rem'
+                  }}>
+                    {userData.completedChallenges.length} / {userData.completedChallenges.length + userData.failedChallenges.length} challenges
+                  </div>
+                </div>
+
+                <div style={{
+                  background: '#16213e',
+                  border: '1px solid #333',
+                  borderRadius: '4px',
+                  padding: '1.5rem'
+                }}>
+                  <div style={{
+                    fontSize: '0.75rem',
+                    color: '#888',
+                    marginBottom: '0.5rem',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em'
+                  }}>
+                    Strongest Attribute
+                  </div>
+                  <div style={{
+                    fontSize: '2rem',
+                    fontWeight: '700',
+                    color: '#ffd700'
+                  }}>
+                    {Object.entries(userData.attributes).reduce((a, b) => a[1] > b[1] ? a : b)[0].charAt(0).toUpperCase() + Object.entries(userData.attributes).reduce((a, b) => a[1] > b[1] ? a : b)[0].slice(1)}
+                  </div>
+                  <div style={{
+                    fontSize: '0.75rem',
+                    color: '#555',
+                    marginTop: '0.25rem'
+                  }}>
+                    Level {Math.max(...Object.values(userData.attributes))}
+                  </div>
+                </div>
+
+                <div style={{
+                  background: '#16213e',
+                  border: '1px solid #333',
+                  borderRadius: '4px',
+                  padding: '1.5rem'
+                }}>
+                  <div style={{
+                    fontSize: '0.75rem',
+                    color: '#888',
+                    marginBottom: '0.5rem',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em'
+                  }}>
+                    Needs Work
+                  </div>
+                  <div style={{
+                    fontSize: '2rem',
+                    fontWeight: '700',
+                    color: '#ff6b6b'
+                  }}>
+                    {Object.entries(userData.attributes).reduce((a, b) => a[1] < b[1] ? a : b)[0].charAt(0).toUpperCase() + Object.entries(userData.attributes).reduce((a, b) => a[1] < b[1] ? a : b)[0].slice(1)}
+                  </div>
+                  <div style={{
+                    fontSize: '0.75rem',
+                    color: '#555',
+                    marginTop: '0.25rem'
+                  }}>
+                    Level {Math.min(...Object.values(userData.attributes))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Recent History */}
+              {userData.challengeHistory.length > 0 && (
+                <div style={{
+                  marginTop: '2rem',
+                  background: '#16213e',
+                  border: '1px solid #333',
+                  borderRadius: '4px',
+                  padding: '1.5rem'
+                }}>
+                  <div style={{
+                    fontSize: '0.875rem',
+                    fontWeight: '600',
+                    color: '#fff',
+                    marginBottom: '1rem',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em'
+                  }}>
+                    Recent History
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    {userData.challengeHistory.slice(-5).reverse().map((challenge, idx) => (
+                      <div key={idx} style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontSize: '0.875rem',
+                        padding: '0.75rem',
+                        background: '#0a0a0a',
+                        borderRadius: '4px',
+                        border: `1px solid ${challenge.status === 'completed' ? '#00ff8840' : '#ff6b6b40'}`
+                      }}>
+                        <span style={{ color: '#e0e0e0' }}>{challenge.title}</span>
+                        <span style={{ 
+                          color: challenge.status === 'completed' ? '#00ff88' : '#ff6b6b',
+                          fontSize: '0.75rem',
+                          textTransform: 'uppercase'
+                        }}>
+                          {challenge.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Modals */}
+          {showNewChallenge && (
+            <Modal onClose={() => setShowNewChallenge(false)}>
+              <h2 style={{ fontSize: '1.5rem', fontWeight: '700', color: '#00ff88', marginBottom: '1.5rem', textTransform: 'uppercase' }}>
+                Create New Challenge
+              </h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', color: '#888', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    Challenge Title
+                  </label>
+                  <input
+                    type="text"
+                    value={newChallenge.title}
+                    onChange={(e) => setNewChallenge({ ...newChallenge, title: e.target.value })}
+                    placeholder="e.g., Read 5 technical papers this week"
+                    style={{ width: '100%', background: '#0a0a0a', border: '1px solid #333', color: '#fff', padding: '0.75rem', fontSize: '0.875rem', borderRadius: '4px', fontFamily: '"Inter", sans-serif' }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', color: '#888', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    Difficulty
+                  </label>
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    {['Easy', 'Medium', 'Hard', 'Extreme'].map(diff => (
+                      <button
+                        key={diff}
+                        onClick={() => setNewChallenge({ ...newChallenge, difficulty: diff })}
+                        style={{
+                          flex: 1, background: newChallenge.difficulty === diff ? getDifficultyColor(diff) + '40' : 'transparent',
+                          border: `1px solid ${newChallenge.difficulty === diff ? getDifficultyColor(diff) : '#333'}`,
+                          color: newChallenge.difficulty === diff ? getDifficultyColor(diff) : '#888',
+                          padding: '0.75rem', fontSize: '0.75rem', cursor: 'pointer', borderRadius: '4px', textTransform: 'uppercase', fontWeight: '600'
+                        }}
+                      >
+                        {diff}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', color: '#888', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Time Limit (days)</label>
+                  <input type="number" value={newChallenge.timeLimit} onChange={(e) => setNewChallenge({ ...newChallenge, timeLimit: parseInt(e.target.value) || 7 })} min="1" style={{ width: '100%', background: '#0a0a0a', border: '1px solid #333', color: '#fff', padding: '0.75rem', fontSize: '0.875rem', borderRadius: '4px' }} />
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', color: '#888', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    Tracking Type
+                  </label>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <button
+                      onClick={() => setNewChallenge({ ...newChallenge, trackingType: 'percentage', progressMax: null })}
+                      style={{
+                        background: (!newChallenge.trackingType || newChallenge.trackingType === 'percentage') ? '#00ff8820' : 'transparent',
+                        border: `1px solid ${(!newChallenge.trackingType || newChallenge.trackingType === 'percentage') ? '#00ff88' : '#333'}`,
+                        color: (!newChallenge.trackingType || newChallenge.trackingType === 'percentage') ? '#00ff88' : '#888',
+                        padding: '0.75rem',
+                        fontSize: '0.75rem',
+                        cursor: 'pointer',
+                        borderRadius: '4px',
+                        textAlign: 'left',
+                        fontWeight: '600'
+                      }}
+                    >
+                      <div style={{ fontWeight: '700', marginBottom: '0.25rem' }}>Percentage (0-100%)</div>
+                      <div style={{ fontSize: '0.65rem', opacity: 0.7 }}>For gradual progress like "Complete certificate" or "Lose 10kg"</div>
+                    </button>
+                    <button
+                      onClick={() => setNewChallenge({ ...newChallenge, trackingType: 'count', progressMax: 1 })}
+                      style={{
+                        background: newChallenge.trackingType === 'count' ? '#00ff8820' : 'transparent',
+                        border: `1px solid ${newChallenge.trackingType === 'count' ? '#00ff88' : '#333'}`,
+                        color: newChallenge.trackingType === 'count' ? '#00ff88' : '#888',
+                        padding: '0.75rem',
+                        fontSize: '0.75rem',
+                        cursor: 'pointer',
+                        borderRadius: '4px',
+                        textAlign: 'left',
+                        fontWeight: '600'
+                      }}
+                    >
+                      <div style={{ fontWeight: '700', marginBottom: '0.25rem' }}>Count Tasks (e.g., 5 conversations)</div>
+                      <div style={{ fontSize: '0.65rem', opacity: 0.7 }}>For specific number of completions</div>
+                    </button>
+                    <button
+                      onClick={() => setNewChallenge({ ...newChallenge, trackingType: 'daily', progressMax: newChallenge.timeLimit, dailyCheckins: {} })}
+                      style={{
+                        background: newChallenge.trackingType === 'daily' ? '#00ff8820' : 'transparent',
+                        border: `1px solid ${newChallenge.trackingType === 'daily' ? '#00ff88' : '#333'}`,
+                        color: newChallenge.trackingType === 'daily' ? '#00ff88' : '#888',
+                        padding: '0.75rem',
+                        fontSize: '0.75rem',
+                        cursor: 'pointer',
+                        borderRadius: '4px',
+                        textAlign: 'left',
+                        fontWeight: '600'
+                      }}
+                    >
+                      <div style={{ fontWeight: '700', marginBottom: '0.25rem' }}>Daily Streak (Calendar)</div>
+                      <div style={{ fontSize: '0.65rem', opacity: 0.7 }}>Perfect for 75 Hard, daily habits, streaks - check off each day</div>
+                    </button>
+                  </div>
+                  {newChallenge.trackingType === 'count' && (
+                    <input
+                      type="number"
+                      value={newChallenge.progressMax || 1}
+                      onChange={(e) => setNewChallenge({ ...newChallenge, progressMax: parseInt(e.target.value) || 1 })}
+                      min="1"
+                      placeholder="Total count (e.g., 5)"
+                      style={{
+                        width: '100%',
+                        background: '#0a0a0a',
+                        border: '1px solid #333',
+                        color: '#fff',
+                        padding: '0.75rem',
+                        fontSize: '0.875rem',
+                        borderRadius: '4px',
+                        marginTop: '0.5rem'
+                      }}
+                    />
+                  )}
+                </div>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', color: '#888', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Target Attributes</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                    {Object.keys(userData.attributes).map(attr => (
+                      <button
+                        key={attr}
+                        onClick={() => toggleAttribute(attr)}
+                        style={{
+                          background: newChallenge.attributes.includes(attr) ? '#00ff8820' : 'transparent',
+                          border: `1px solid ${newChallenge.attributes.includes(attr) ? '#00ff88' : '#333'}`,
+                          color: newChallenge.attributes.includes(attr) ? '#00ff88' : '#888',
+                          padding: '0.75rem', fontSize: '0.75rem', cursor: 'pointer', borderRadius: '4px', textTransform: 'capitalize', fontWeight: '600'
+                        }}
+                      >
+                        {attr}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
+                  <button onClick={addNewChallenge} style={{ flex: 1, background: '#00ff88', border: 'none', color: '#0a0a0a', padding: '1rem', fontSize: '0.875rem', cursor: 'pointer', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}>Create Challenge</button>
+                  <button onClick={() => setShowNewChallenge(false)} style={{ background: 'transparent', border: '1px solid #555', color: '#888', padding: '1rem 1.5rem', fontSize: '0.875rem', cursor: 'pointer', borderRadius: '4px', fontWeight: '600' }}>Cancel</button>
+                </div>
+              </div>
+            </Modal>
+          )}
+
+          {showProgressUpdate && (
+            <Modal onClose={() => setShowProgressUpdate(null)}>
+              <h2 style={{ fontSize: '1.5rem', fontWeight: '700', color: '#00ff88', marginBottom: '1.5rem', textTransform: 'uppercase' }}>Update Progress</h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                {(() => {
+                  const challenge = userData.activeChallenges.find(c => c.id === showProgressUpdate);
+                  
+                  if (challenge?.trackingType === 'daily') {
+                    // Daily Calendar View
+                    const totalDays = challenge.timeLimit;
+                    const checkedDays = Object.values(progressUpdate.dailyCheckins || challenge.dailyCheckins || {}).filter(Boolean).length;
+                    
+                    return (
+                      <>
+                        <div style={{ textAlign: 'center', marginBottom: '1rem' }}>
+                          <div style={{ fontSize: '2.5rem', fontWeight: '700', color: '#00ff88' }}>
+                            {checkedDays} / {totalDays}
+                          </div>
+                          <div style={{ fontSize: '0.875rem', color: '#888' }}>Days Completed</div>
+                        </div>
+                        
+                        <div style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(7, 1fr)',
+                          gap: '0.5rem'
+                        }}>
+                          {Array.from({ length: totalDays }, (_, i) => {
+                            const dayNum = i + 1;
+                            const isChecked = (progressUpdate.dailyCheckins || challenge.dailyCheckins || {})[dayNum];
+                            
+                            return (
+                              <button
+                                key={dayNum}
+                                onClick={() => {
+                                  const updated = { ...(progressUpdate.dailyCheckins || challenge.dailyCheckins || {}) };
+                                  updated[dayNum] = !updated[dayNum];
+                                  setProgressUpdate({ ...progressUpdate, dailyCheckins: updated });
+                                }}
+                                style={{
+                                  background: isChecked ? '#00ff88' : '#0a0a0a',
+                                  border: `2px solid ${isChecked ? '#00ff88' : '#333'}`,
+                                  color: isChecked ? '#0a0a0a' : '#888',
+                                  padding: '1rem 0.5rem',
+                                  fontSize: '0.875rem',
+                                  cursor: 'pointer',
+                                  borderRadius: '4px',
+                                  fontWeight: '700',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  alignItems: 'center',
+                                  gap: '0.25rem'
+                                }}
+                              >
+                                <div style={{ fontSize: '1.25rem' }}>{dayNum}</div>
+                                {isChecked && <div style={{ fontSize: '0.75rem' }}>✓</div>}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div style={{ fontSize: '0.75rem', color: '#888', textAlign: 'center', fontStyle: 'italic' }}>
+                          Click each day to mark it complete
+                        </div>
+                      </>
+                    );
+                  } else if (challenge?.progressMax) {
+                    // Count-based tracking with +/- buttons
+                    return (
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.75rem', color: '#888', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                          Current Progress
+                        </label>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                          <button 
+                            onClick={() => setProgressUpdate({ ...progressUpdate, progress: Math.max(0, progressUpdate.progress - 1) })}
+                            style={{ background: '#ff6b6b', border: 'none', color: '#fff', padding: '1rem', fontSize: '1.5rem', cursor: 'pointer', borderRadius: '4px', fontWeight: '700', width: '60px', height: '60px' }}
+                          >
+                            -
+                          </button>
+                          <div style={{ flex: 1, textAlign: 'center' }}>
+                            <div style={{ fontSize: '3rem', fontWeight: '700', color: '#00ff88' }}>{progressUpdate.progress}</div>
+                            <div style={{ fontSize: '0.875rem', color: '#888' }}>/ {challenge.progressMax}</div>
+                          </div>
+                          <button 
+                            onClick={() => setProgressUpdate({ ...progressUpdate, progress: Math.min(challenge.progressMax, progressUpdate.progress + 1) })}
+                            style={{ background: '#00ff88', border: 'none', color: '#0a0a0a', padding: '1rem', fontSize: '1.5rem', cursor: 'pointer', borderRadius: '4px', fontWeight: '700', width: '60px', height: '60px' }}
+                          >
+                            +
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  } else {
+                    // Percentage-based tracking with +/- buttons
+                    return (
+                      <div>
+                        <label style={{ display: 'block', fontSize: '0.75rem', color: '#888', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Progress Percentage</label>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                          <button 
+                            onClick={() => setProgressUpdate({ ...progressUpdate, progress: Math.max(0, progressUpdate.progress - 5) })}
+                            style={{ background: '#ff6b6b', border: 'none', color: '#fff', padding: '1rem', fontSize: '1.5rem', cursor: 'pointer', borderRadius: '4px', fontWeight: '700', width: '60px', height: '60px' }}
+                          >
+                            -5
+                          </button>
+                          <div style={{ flex: 1, textAlign: 'center' }}>
+                            <div style={{ fontSize: '3rem', fontWeight: '700', color: '#00ff88' }}>{progressUpdate.progress}%</div>
+                          </div>
+                          <button 
+                            onClick={() => setProgressUpdate({ ...progressUpdate, progress: Math.min(100, progressUpdate.progress + 5) })}
+                            style={{ background: '#00ff88', border: 'none', color: '#0a0a0a', padding: '1rem', fontSize: '1.5rem', cursor: 'pointer', borderRadius: '4px', fontWeight: '700', width: '60px', height: '60px' }}
+                          >
+                            +5
+                          </button>
+                        </div>
+                        <div style={{ display: 'flex', gap: '0.5rem', marginTop: '1rem' }}>
+                          <input 
+                            type="number" 
+                            value={progressUpdate.progress} 
+                            onChange={(e) => setProgressUpdate({ ...progressUpdate, progress: Math.max(0, Math.min(100, parseInt(e.target.value) || 0)) })} 
+                            min="0" 
+                            max="100" 
+                            placeholder="Or type exact %"
+                            style={{ flex: 1, background: '#0a0a0a', border: '1px solid #333', color: '#fff', padding: '0.75rem', fontSize: '0.875rem', borderRadius: '4px', textAlign: 'center' }} 
+                          />
+                        </div>
+                      </div>
+                    );
+                  }
+                })()}
+                
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', color: '#888', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Notes (optional)</label>
+                  <textarea value={progressUpdate.notes} onChange={(e) => setProgressUpdate({ ...progressUpdate, notes: e.target.value })} placeholder="What did you accomplish?" rows="3" style={{ width: '100%', background: '#0a0a0a', border: '1px solid #333', color: '#fff', padding: '0.75rem', fontSize: '0.875rem', borderRadius: '4px', fontFamily: '"Inter", sans-serif', resize: 'vertical' }} />
+                </div>
+                <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
+                  <button 
+                    onClick={() => {
+                      const challenge = userData.activeChallenges.find(c => c.id === showProgressUpdate);
+                      if (challenge?.trackingType === 'daily') {
+                        const checkedDays = Object.values(progressUpdate.dailyCheckins || {}).filter(Boolean).length;
+                        updateChallengeProgress(showProgressUpdate, checkedDays, progressUpdate.notes, progressUpdate.dailyCheckins);
+                      } else {
+                        updateChallengeProgress(showProgressUpdate, progressUpdate.progress, progressUpdate.notes);
+                      }
+                    }} 
+                    style={{ flex: 1, background: '#00ff88', border: 'none', color: '#0a0a0a', padding: '1rem', fontSize: '0.875rem', cursor: 'pointer', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase' }}
+                  >
+                    Save Progress
+                  </button>
+                  <button onClick={() => setShowProgressUpdate(null)} style={{ background: 'transparent', border: '1px solid #555', color: '#888', padding: '1rem 1.5rem', fontSize: '0.875rem', cursor: 'pointer', borderRadius: '4px', fontWeight: '600' }}>Cancel</button>
+                </div>
+              </div>
+            </Modal>
+          )}
+
+          {showEditProfile && (
+            <Modal onClose={() => setShowEditProfile(false)}>
+              <h2 style={{ fontSize: '1.5rem', fontWeight: '700', color: '#00ff88', marginBottom: '1.5rem', textTransform: 'uppercase' }}>Edit Profile</h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.75rem', color: '#888', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Name</label>
+                  <input 
+                    type="text" 
+                    value={editingName} 
+                    onChange={(e) => setEditingName(e.target.value)} 
+                    style={{ width: '100%', background: '#0a0a0a', border: '1px solid #333', color: '#fff', padding: '0.75rem', fontSize: '0.875rem', borderRadius: '4px', fontFamily: '"Inter", sans-serif' }} 
+                  />
+                </div>
+                <button 
+                  onClick={() => {
+                    setUserData({ ...userData, name: editingName });
+                    setShowEditProfile(false);
+                  }} 
+                  style={{ background: '#00ff88', border: 'none', color: '#0a0a0a', padding: '1rem', fontSize: '0.875rem', cursor: 'pointer', borderRadius: '4px', fontWeight: '700', textTransform: 'uppercase', marginTop: '1rem' }}
+                >
+                  Save Changes
+                </button>
+              </div>
+            </Modal>
+          )}
+        </div>
+      );
+    }
+
+    ReactDOM.render(<LifeOS />, document.getElementById('root'));
+  </script>
+</body>
+</html>
